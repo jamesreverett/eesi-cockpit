@@ -182,7 +182,7 @@ test("a new task order survives reopening the database file", async () => {
 
 // Calendar: the client is always a fake, and "now" is fixed at noon on Wednesday 2026-12-02.
 const NOW = new Date(2026, 11, 2, 12, 0);
-const TODAY = ["All day today", "Standup", "Weekly UTC", "Late call"];
+const TODAY = ["Conference", "All day today", "Standup", "Weekly UTC", "Late call"];
 
 function calendarApp(fetchIcs: FetchIcs, now = NOW) {
   const calendar: CalendarConfig = { url: "https://cal.test/private/basic.ics", fetchIcs, now: () => now };

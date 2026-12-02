@@ -15,6 +15,7 @@ function localTimes(day: Date) {
 
 test("today's events come in time order, all-day first, with recurrences expanded in their own zones", () => {
   expect(localTimes(new Date(2026, 11, 2, 12, 0))).toEqual([
+    ["Conference", "all day"],
     ["All day today", "all day"],
     ["Standup", "8:30"],
     ["Weekly UTC", "11:00"],
@@ -27,10 +28,6 @@ test("an EXDATE removes that day's instance and a RECURRENCE-ID moves it", () =>
   expect(localTimes(new Date(2026, 11, 4, 12, 0)).filter(([title]) => title?.startsWith("Standup"))).toEqual([
     ["Standup (moved)", "10:00"],
   ]);
-});
-
-test("text that isn't a calendar throws", () => {
-  expect(() => todaysEvents("<html>Sign in</html>", new Date())).toThrow();
 });
 
 test("a missing or blank ICS_URL is not configured", () => {

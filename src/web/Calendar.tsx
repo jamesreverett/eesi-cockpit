@@ -50,7 +50,7 @@ export function Calendar() {
       {view === null && !error && <p>Loading…</p>}
       {view?.status === "not_configured" && (
         <p>
-          Add <code>{view.variable}</code> to your .env file to see today's events.
+          Add <code>{view.variable}</code> to your .env file, then restart Cockpit, to see today's events.
         </p>
       )}
       {view?.status === "none" &&

@@ -54,7 +54,6 @@ export function calendarConfig(env: Record<string, string | undefined> = process
 export function todaysEvents(ics: string, now: Date): CalendarEvent[] {
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfNextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const to = new Date(startOfNextDay.getTime() - 1); // node-ical's `to` is inclusive
 
   const components = Object.values(ical.sync.parseICS(ics));
@@ -63,8 +62,13 @@ export function todaysEvents(ics: string, now: Date): CalendarEvent[] {
   const events: CalendarEvent[] = [];
   for (const component of components) {
     if (component?.type !== "VEVENT") continue;
-    for (const { start, end, isFullDay, summary } of ical.expandRecurringEvent(component as VEvent, { from, to })) {
-      // `start >= startOfDay` keeps zero-length events that start today.
+    for (const { start, end, isFullDay, summary } of ical.expandRecurringEvent(component as VEvent, {
+      from: startOfDay,
+      to,
+      expandOngoing: true, // also instances that began earlier and run into today, however long
+    })) {
+      // node-ical counts an event that ends exactly at midnight as ongoing; it isn't, so the overlap is
+      // decided here. `start >= startOfDay` keeps zero-length events that start today.
       if (!(start < startOfNextDay && (end > startOfDay || start >= startOfDay))) continue;
       const title = typeof summary === "string" ? summary : summary?.val;
       events.push({ title: title || "(no title)", start: start.toISOString(), allDay: isFullDay });

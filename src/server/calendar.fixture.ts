@@ -3,7 +3,8 @@
 // - a MO/WE/FR standup at 09:30 New York (08:30 Chicago), with a TZID and no VTIMEZONE block,
 //   skipped on Mon 11-30 (EXDATE) and moved to 11:00 New York on Fri 12-04 (RECURRENCE-ID);
 // - a weekly UTC event at 17:00Z (11:00 Chicago), ten times from 11-04;
-// - all-day events today and yesterday; a UTC event at 23:30 Chicago today.
+// - all-day events today and yesterday, and a conference from Sun 11-29 to Fri 12-04 that is
+//   still running today; a UTC event at 23:30 Chicago today.
 export const FIXTURE_ICS = [
   "BEGIN:VCALENDAR",
   "VERSION:2.0",
@@ -46,6 +47,13 @@ export const FIXTURE_ICS = [
   "DTSTART;VALUE=DATE:20261201",
   "DTEND;VALUE=DATE:20261202",
   "SUMMARY:All day yesterday",
+  "END:VEVENT",
+  "BEGIN:VEVENT",
+  "UID:conference@test",
+  "DTSTAMP:20261101T000000Z",
+  "DTSTART;VALUE=DATE:20261129",
+  "DTEND;VALUE=DATE:20261205",
+  "SUMMARY:Conference",
   "END:VEVENT",
   "BEGIN:VEVENT",
   "UID:late@test",
