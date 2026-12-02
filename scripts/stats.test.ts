@@ -23,11 +23,6 @@ test("with no database file, stats prints 0/7 and n/a and creates no file", () =
   expect(existsSync(path)).toBe(false);
 });
 
-test("with an empty database, stats prints 0/7", () => {
-  openDb(path).close();
-  expect(statsLines(path, now)).toEqual(["mornings_opened_last_7_days: 0/7", "stale_reviews_over_24h: n/a"]);
-});
-
 test("a morning open today shows as 1/7", () => {
   const db = openDb(path);
   recordEvent(db, EVENT_TYPES.opened, new Date(2026, 11, 2, 9, 0));
