@@ -1,9 +1,14 @@
+// The calendar tests read "today" in a zone that differs from UTC; see calendar.test.ts.
+process.env.TZ = "America/Chicago";
+
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "bun:sqlite";
 import { createApp } from "./app";
+import type { CalendarConfig, CalendarView, FetchIcs } from "./calendar";
+import { FIXTURE_ICS } from "./calendar.fixture";
 import { EVENT_TYPES, openDb, type Task } from "./db";
 
 let dir: string;
@@ -173,4 +178,71 @@ test("a new task order survives reopening the database file", async () => {
   db = openDb(join(dir, "app.db")); // reassigned so afterEach closes the reopened handle
 
   expect(await openOrder()).toEqual(["three", "one", "two"]);
+});
+
+// Calendar: the client is always a fake, and "now" is fixed at noon on Wednesday 2026-12-02.
+const NOW = new Date(2026, 11, 2, 12, 0);
+const TODAY = ["All day today", "Standup", "Weekly UTC", "Late call"];
+
+function calendarApp(fetchIcs: FetchIcs, now = NOW) {
+  const calendar: CalendarConfig = { url: "https://cal.test/private/basic.ics", fetchIcs, now: () => now };
+  return createApp(db, { calendar });
+}
+
+async function view(res: Response | Promise<Response>): Promise<CalendarView> {
+  const r = await res;
+  expect(r.status).toBe(200);
+  return (await r.json()) as CalendarView;
+}
+
+const refresh = { method: "POST" };
+const titles = (v: CalendarView) => (v.status === "loaded" ? v.events.map((e) => e.title) : v);
+const failing: FetchIcs = () => Promise.reject(new Error("Calendar link timed out"));
+
+test("without a link the calendar names the variable, never fetches, and tasks still work", async () => {
+  const app = createApp(db);
+  const notConfigured: CalendarView = { status: "not_configured", variable: "ICS_URL" };
+  expect(await view(app.request("/api/calendar"))).toEqual(notConfigured);
+  expect(await view(app.request("/api/calendar/refresh", refresh))).toEqual(notConfigured);
+  expect(await tasks()).toEqual([]);
+});
+
+test("a configured calendar with nothing cached answers none until it is refreshed", async () => {
+  let calls = 0;
+  const app = calendarApp(async () => (calls++, FIXTURE_ICS));
+  expect(await view(app.request("/api/calendar"))).toEqual({ status: "none", error: null });
+  expect(calls).toBe(0);
+
+  const fresh = await view(app.request("/api/calendar/refresh", refresh));
+  expect(fresh).toMatchObject({ status: "loaded", fetchedAt: NOW.toISOString(), error: null });
+  expect(titles(fresh)).toEqual(TODAY);
+
+  expect(await view(app.request("/api/calendar"))).toEqual(fresh);
+  expect(calls).toBe(1);
+});
+
+test("a failed refresh shows the last events with their fetch time and the error", async () => {
+  await calendarApp(async () => FIXTURE_ICS).request("/api/calendar/refresh", refresh);
+  const later = new Date(2026, 11, 2, 13, 0);
+  const stale = await view(calendarApp(failing, later).request("/api/calendar/refresh", refresh));
+  expect(stale).toMatchObject({ status: "loaded", fetchedAt: NOW.toISOString(), error: "Calendar link timed out" });
+  expect(titles(stale)).toEqual(TODAY);
+});
+
+test("a failed refresh with nothing cached answers none with the error", async () => {
+  expect(await view(calendarApp(failing).request("/api/calendar/refresh", refresh))).toEqual({
+    status: "none",
+    error: "Calendar link timed out",
+  });
+});
+
+test("a response that isn't a calendar never replaces the cache", async () => {
+  await calendarApp(async () => FIXTURE_ICS).request("/api/calendar/refresh", refresh);
+  const stale = await view(calendarApp(async () => "not an ics").request("/api/calendar/refresh", refresh));
+  expect(stale).toMatchObject({
+    status: "loaded",
+    fetchedAt: NOW.toISOString(),
+    error: "The calendar link didn't return a calendar",
+  });
+  expect(titles(await view(calendarApp(failing).request("/api/calendar")))).toEqual(TODAY);
 });

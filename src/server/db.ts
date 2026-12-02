@@ -7,6 +7,10 @@ import { dirname, join } from "node:path";
 export const EVENT_TYPES = { opened: "opened" } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];
 
+// Every outside source whose last successful response is cached, named once. GitHub adds its key in Phase 3.
+export const SOURCES = { calendar: "calendar" } as const;
+export type Source = (typeof SOURCES)[keyof typeof SOURCES];
+
 /** Where the app's SQLite file lives: `DATA_DIR/app.db`. The server writes it and `bun run stats` reads it. */
 export function dbPath(dataDir = process.env.DATA_DIR ?? "data"): string {
   return join(dataDir, "app.db");
@@ -30,6 +34,11 @@ export function openDb(path: string): Database {
     position INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     completed_at TEXT
+  );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS source_cache (
+    source TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
   );`);
   return db;
 }
@@ -136,4 +145,21 @@ export function moveTask(db: Database, id: number, direction: "up" | "down"): Ta
     db.query("UPDATE tasks SET position = ? WHERE id = ?").run(task.position, neighbour.id);
   })();
   return getTask(db, id);
+}
+
+/** The last successful response from an outside source, and when it was fetched. Null when there is none. */
+export function readSourceCache(db: Database, source: Source): { body: string; fetchedAt: string } | null {
+  const row = db.query("SELECT body, fetched_at FROM source_cache WHERE source = ?").get(source) as {
+    body: string;
+    fetched_at: string;
+  } | null;
+  return row ? { body: row.body, fetchedAt: row.fetched_at } : null;
+}
+
+/** Replaces a source's cached response. */
+export function writeSourceCache(db: Database, source: Source, body: string, at = new Date()): void {
+  db.query(
+    `INSERT INTO source_cache (source, body, fetched_at) VALUES (?, ?, ?)
+     ON CONFLICT(source) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at`,
+  ).run(source, body, at.toISOString());
 }
