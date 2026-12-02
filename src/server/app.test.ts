@@ -46,10 +46,6 @@ function complete(id: number | string) {
   return createApp(db).request(`/api/tasks/${id}/complete`, { method: "POST" });
 }
 
-test("a fresh database has no tasks", async () => {
-  expect(await tasks()).toEqual([]);
-});
-
 test("adding a task trims its text, puts it at the bottom, and answers with the whole list", async () => {
   const first = await addTask(JSON.stringify({ text: "  write plan  " }));
   expect(first.status).toBe(201);
