@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Task } from "../server/db"; // type only: a value import would pull bun:sqlite into the page
+import { taskText } from "../shared/tasks";
 
 type TasksResponse = { tasks?: Task[]; error?: string };
 
@@ -45,6 +46,7 @@ export function Tasks() {
 
   async function add(e: FormEvent) {
     e.preventDefault();
+    if (taskText(text) === null) return; // nothing typed: not a failure, so send nothing and show nothing
     const sent = text;
     const ok = await run("/api/tasks", {
       method: "POST",
