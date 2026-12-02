@@ -18,6 +18,14 @@ export function openDb(path: string): Database {
     type TEXT NOT NULL,
     at TEXT NOT NULL
   );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+  );`);
   return db;
 }
 
@@ -33,4 +41,62 @@ export function countEvents(db: Database): Record<EventType, number> {
     if ((EVENT_TYPES as readonly string[]).includes(row.type)) counts[row.type as EventType] = row.n;
   }
   return counts;
+}
+
+/** A task as the API and the UI see it. Rows are mapped to this shape only in `toTask`. */
+export type Task = {
+  id: number;
+  text: string;
+  done: boolean;
+  position: number;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+type TaskRow = { id: number; text: string; done: number; position: number; created_at: string; completed_at: string | null };
+
+const TASK_COLUMNS = "id, text, done, position, created_at, completed_at";
+
+function toTask(row: TaskRow): Task {
+  return {
+    id: row.id,
+    text: row.text,
+    done: row.done === 1,
+    position: row.position,
+    createdAt: row.created_at,
+    completedAt: row.completed_at,
+  };
+}
+
+function getTask(db: Database, id: number): Task | null {
+  const row = db.query(`SELECT ${TASK_COLUMNS} FROM tasks WHERE id = ?`).get(id) as TaskRow | null;
+  return row ? toTask(row) : null;
+}
+
+/** Every task, in list order. */
+export function listTasks(db: Database): Task[] {
+  const rows = db.query(`SELECT ${TASK_COLUMNS} FROM tasks ORDER BY position, id`).all() as TaskRow[];
+  return rows.map(toTask);
+}
+
+/** Adds a task at the bottom of the list. Text is trimmed; empty text adds nothing and returns null. */
+export function addTask(db: Database, text: string, at = new Date()): Task | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  const { lastInsertRowid } = db
+    .query(
+      `INSERT INTO tasks (text, done, position, created_at)
+       SELECT ?, 0, COALESCE(MAX(position), -1) + 1, ? FROM tasks`,
+    )
+    .run(trimmed, at.toISOString());
+  return getTask(db, Number(lastInsertRowid));
+}
+
+/**
+ * Marks a task done. Completing is one-way, and completing a done task changes nothing,
+ * so it keeps its first completed time. Returns null when no task has this id.
+ */
+export function completeTask(db: Database, id: number, at = new Date()): Task | null {
+  db.query("UPDATE tasks SET done = 1, completed_at = ? WHERE id = ? AND done = 0").run(at.toISOString(), id);
+  return getTask(db, id);
 }
