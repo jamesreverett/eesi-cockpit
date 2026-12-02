@@ -18,6 +18,17 @@ async function request(path: string, init?: RequestInit): Promise<Task[]> {
   return body.tasks;
 }
 
+// The request that adds a task with this text, or null when the text is no task:
+// an empty or whitespace-only submit is not a failure, so nothing is sent and nothing is shown.
+export function addRequest(text: string): RequestInit | null {
+  if (taskText(text) === null) return null;
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  };
+}
+
 // The tasks widget: add a task, tick it off. It loads its own data, and every change
 // replaces the list with the one the server returned.
 export function Tasks() {
@@ -46,13 +57,10 @@ export function Tasks() {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (taskText(text) === null) return; // nothing typed: not a failure, so send nothing and show nothing
     const sent = text;
-    const ok = await run("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: sent }),
-    });
+    const init = addRequest(sent);
+    if (!init) return;
+    const ok = await run("/api/tasks", init);
     if (ok) setText((current) => (current === sent ? "" : current));
   }
 
