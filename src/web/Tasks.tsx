@@ -17,7 +17,7 @@ async function request(path: string, init?: RequestInit): Promise<Task[]> {
   return body.tasks;
 }
 
-// The tasks widget: add a task, tick it off. It loads its own data, and every change
+// The tasks widget: add a task, move it up or down, tick it off. It loads its own data, and every change
 // replaces the list with the one the server returned.
 export function Tasks() {
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -54,6 +54,14 @@ export function Tasks() {
     if (ok) setText((current) => (current === sent ? "" : current));
   }
 
+  function move(id: number, direction: "up" | "down") {
+    return run(`/api/tasks/${id}/move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ direction }),
+    });
+  }
+
   const open = tasks?.filter((t) => !t.done) ?? [];
   const completed = tasks?.filter((t) => t.done) ?? [];
   const list = { listStyle: "none", padding: 0, margin: "0.5rem 0" };
@@ -83,9 +91,9 @@ export function Tasks() {
       {tasks !== null && (
         <>
           <ul style={list}>
-            {open.map((t) => (
-              <li key={t.id} style={item}>
-                <label>
+            {open.map((t, i) => (
+              <li key={t.id} style={{ ...item, display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                <label style={{ flex: 1, minWidth: 0 }}>
                   <input
                     type="checkbox"
                     checked={false}
@@ -94,6 +102,22 @@ export function Tasks() {
                   />{" "}
                   {t.text}
                 </label>
+                <button
+                  type="button"
+                  aria-label={`Move "${t.text}" up`}
+                  disabled={busy || i === 0}
+                  onClick={() => move(t.id, "up")}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move "${t.text}" down`}
+                  disabled={busy || i === open.length - 1}
+                  onClick={() => move(t.id, "down")}
+                >
+                  ↓
+                </button>
               </li>
             ))}
           </ul>

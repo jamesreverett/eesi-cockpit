@@ -112,3 +112,28 @@ export function completeTask(db: Database, id: number, at = new Date()): Task | 
   db.query("UPDATE tasks SET done = 1, completed_at = ? WHERE id = ? AND done = 0").run(at.toISOString(), id);
   return getTask(db, id);
 }
+
+/**
+ * Moves an open task one place up or down among the open tasks, by swapping positions with its
+ * nearest open neighbour in list order. Done tasks are hidden from the open list, so they are
+ * skipped over and never move. A done task, or one already at that end, changes nothing.
+ * Returns null when no task has this id.
+ */
+export function moveTask(db: Database, id: number, direction: "up" | "down"): Task | null {
+  const task = getTask(db, id);
+  if (!task || task.done) return task;
+  const [cmp, order] = direction === "up" ? ["<", "DESC"] : [">", "ASC"];
+  const neighbour = db
+    .query(
+      `SELECT id, position FROM tasks
+       WHERE done = 0 AND (position, id) ${cmp} (?, ?)
+       ORDER BY position ${order}, id ${order} LIMIT 1`,
+    )
+    .get(task.position, task.id) as { id: number; position: number } | null;
+  if (!neighbour) return task;
+  db.transaction(() => {
+    db.query("UPDATE tasks SET position = ? WHERE id = ?").run(neighbour.position, task.id);
+    db.query("UPDATE tasks SET position = ? WHERE id = ?").run(task.position, neighbour.id);
+  })();
+  return getTask(db, id);
+}

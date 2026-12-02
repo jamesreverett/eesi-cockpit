@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Database } from "bun:sqlite";
-import { EVENT_TYPES, addTask, completeTask, listTasks, recordEvent } from "./db";
+import { EVENT_TYPES, addTask, completeTask, listTasks, moveTask, recordEvent } from "./db";
 
 // The API. Every route the UI calls lives under /api. /health answers once the app can serve.
 export function createApp(db: Database): Hono {
@@ -24,6 +24,14 @@ export function createApp(db: Database): Hono {
   app.post("/api/tasks/:id/complete", (c) => {
     const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || !completeTask(db, id)) return c.json({ error: "task not found" }, 404);
+    return c.json({ tasks: listTasks(db) });
+  });
+  app.post("/api/tasks/:id/move", async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const direction = body && typeof body === "object" && "direction" in body ? body.direction : undefined;
+    if (direction !== "up" && direction !== "down") return c.json({ error: "direction must be up or down" }, 400);
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || !moveTask(db, id, direction)) return c.json({ error: "task not found" }, 404);
     return c.json({ tasks: listTasks(db) });
   });
 

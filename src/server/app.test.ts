@@ -108,3 +108,69 @@ test("open and completed tasks survive reopening the database file", async () =>
     ["gets done", true],
   ]);
 });
+
+function move(id: number | string, body: string) {
+  return createApp(db).request(`/api/tasks/${id}/move`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  });
+}
+
+const up = JSON.stringify({ direction: "up" });
+const down = JSON.stringify({ direction: "down" });
+
+async function openOrder(): Promise<string[]> {
+  return (await tasks()).filter((t) => !t.done).map((t) => t.text);
+}
+
+test("moving a task up and down swaps it with its neighbour and answers with the whole list", async () => {
+  for (const text of ["one", "two", "three"]) await addTask(JSON.stringify({ text }));
+
+  const res = await move(2, up);
+  expect(res.status).toBe(200);
+  expect(((await res.json()) as { tasks: Task[] }).tasks.map((t) => t.text)).toEqual(["two", "one", "three"]);
+
+  expect((await move(2, down)).status).toBe(200);
+  expect(await openOrder()).toEqual(["one", "two", "three"]);
+});
+
+test("moving the top task up or the bottom task down changes nothing", async () => {
+  for (const text of ["one", "two"]) await addTask(JSON.stringify({ text }));
+  expect((await move(1, up)).status).toBe(200);
+  expect((await move(2, down)).status).toBe(200);
+  expect(await openOrder()).toEqual(["one", "two"]);
+});
+
+test("moving skips over done tasks, which are hidden from the open list", async () => {
+  for (const text of ["one", "done", "three"]) await addTask(JSON.stringify({ text }));
+  await complete(2);
+
+  expect((await move(1, down)).status).toBe(200);
+  expect(await openOrder()).toEqual(["three", "one"]);
+});
+
+test("a bad direction answers 400 and an unknown task answers 404", async () => {
+  await addTask(JSON.stringify({ text: "one" }));
+  for (const body of [JSON.stringify({ direction: "left" }), JSON.stringify({}), "not json"]) {
+    const res = await move(1, body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "direction must be up or down" });
+  }
+  for (const id of [999, "abc", "1.5"]) {
+    const res = await move(id, up);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "task not found" });
+  }
+});
+
+test("a new task order survives reopening the database file", async () => {
+  for (const text of ["one", "two", "three"]) await addTask(JSON.stringify({ text }));
+  await move(3, up);
+  await move(3, up);
+
+  db.close();
+  db = openDb(join(dir, "app.db")); // reassigned so afterEach closes the reopened handle
+
+  expect(await openOrder()).toEqual(["three", "one", "two"]);
+});
