@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { taskText } from "../shared/tasks";
 
 // Every event the app records, named once. The server writes them and `bun run stats` reads them,
 // so code writes `EVENT_TYPES.opened` instead of typing the string. Add your product's events here.
@@ -100,10 +101,10 @@ export function listTasks(db: Database): Task[] {
   return rows.map(toTask);
 }
 
-/** Adds a task at the bottom of the list. Text is trimmed; empty text adds nothing and returns null. */
+/** Adds a task at the bottom of the list, saved as `taskText` of the input; input that is no task adds nothing and returns null. */
 export function addTask(db: Database, text: string, at = new Date()): Task | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
+  const trimmed = taskText(text);
+  if (trimmed === null) return null;
   const { lastInsertRowid } = db
     .query(
       `INSERT INTO tasks (text, done, position, created_at)
