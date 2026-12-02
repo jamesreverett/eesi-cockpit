@@ -1,12 +1,19 @@
-// `bun run stats`: prints the PRD's bet signal. Phase 1 replaces the numbers with the bet's own,
-// keeping two rules: it prints the same format whether or not any data exists yet (zeros on a
-// fresh clone), and it reads event names from EVENT_TYPES rather than typing them.
+// `bun run stats`: prints the PRD's bet signal in the same two-line format whether or not any
+// data exists yet (0/7 on a fresh clone, without creating the database file).
 import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { EVENT_TYPES, countEvents, openDb } from "../src/server/db";
+import { dbPath, morningsOpened, openDb } from "../src/server/db";
 
-const path = join(process.env.DATA_DIR ?? "data", "app.db");
-const counts = existsSync(path)
-  ? countEvents(openDb(path))
-  : Object.fromEntries(EVENT_TYPES.map((t) => [t, 0]));
-for (const type of EVENT_TYPES) console.log(`${type} ${counts[type]}`);
+export function statsLines(path = dbPath(), now = new Date()): string[] {
+  let mornings = 0;
+  if (existsSync(path)) {
+    const db = openDb(path);
+    try {
+      mornings = morningsOpened(db, now);
+    } finally {
+      db.close();
+    }
+  }
+  return [`mornings_opened_last_7_days: ${mornings}/7`, "stale_reviews_over_24h: n/a"];
+}
+
+if (import.meta.main) for (const line of statsLines()) console.log(line);

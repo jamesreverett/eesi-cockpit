@@ -1,12 +1,17 @@
 import { Hono } from "hono";
 import type { Database } from "bun:sqlite";
-import { addTask, completeTask, countEvents, listTasks } from "./db";
+import { EVENT_TYPES, addTask, completeTask, listTasks, recordEvent } from "./db";
 
 // The API. Every route the UI calls lives under /api. /health answers once the app can serve.
 export function createApp(db: Database): Hono {
   const app = new Hono();
   app.get("/health", (c) => c.text("ok"));
-  app.get("/api/events/count", (c) => c.json(countEvents(db)));
+
+  // Opens. The page posts here once each time it loads; `bun run stats` counts the mornings.
+  app.post("/api/opens", (c) => {
+    recordEvent(db, EVENT_TYPES.opened);
+    return c.body(null, 204);
+  });
 
   // Tasks. Every route answers with the whole list, so the page always shows what the server holds.
   app.get("/api/tasks", (c) => c.json({ tasks: listTasks(db) }));
