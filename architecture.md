@@ -3,6 +3,7 @@
 ## Stack
 - Bun (runtime, package manager, test runner), TypeScript strict, React + Vite for the UI, Hono on Bun for the API, SQLite through `bun:sqlite`.
 - Why: the bootcamp's supported stack, with the same commands on Windows, macOS and Linux. The kit's `stack/` scaffold is copied in before the factory starts, so no phase scaffolds.
+- ICS parsing: `node-ical`, chosen in Phase 2 because it placed recurring events with a TZID but no VTIMEZONE block (and with Windows zone names) at the right time, where `ical.js` read them as floating times. `src/server/calendar.test.ts` keeps the TZID case.
 
 ## How it runs
 - Install: `bun install`
@@ -41,6 +42,5 @@
 - Times: "today" and "before 10:00" use the server machine's local time zone.
 
 ## Decisions deferred
-- ICS parsing: a maintained library rather than a hand parser, since recurring events and time zones are where hand parsers break. Chosen in Phase 2 by which one expands recurrences correctly in a test.
 - Refresh policy: fetch on page open with the cache shown first; a periodic refresh only if the owner keeps the tab open all day.
 - Brief rules: the Phase 4 starting rules are oldest review, next event, open-task count; tuned after the owner reads them.

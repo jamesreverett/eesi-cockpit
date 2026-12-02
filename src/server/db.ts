@@ -8,6 +8,10 @@ import { taskText } from "../shared/tasks";
 export const EVENT_TYPES = { opened: "opened" } as const;
 export type EventType = (typeof EVENT_TYPES)[keyof typeof EVENT_TYPES];
 
+// Every outside source whose last successful response is cached, named once. GitHub adds its key in Phase 3.
+export const SOURCES = { calendar: "calendar" } as const;
+export type Source = (typeof SOURCES)[keyof typeof SOURCES];
+
 /** Where the app's SQLite file lives: `DATA_DIR/app.db`. The server writes it and `bun run stats` reads it. */
 export function dbPath(dataDir = process.env.DATA_DIR ?? "data"): string {
   return join(dataDir, "app.db");
@@ -31,6 +35,11 @@ export function openDb(path: string): Database {
     position INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     completed_at TEXT
+  );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS source_cache (
+    source TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
   );`);
   return db;
 }
@@ -112,4 +121,46 @@ export function addTask(db: Database, text: string, at = new Date()): Task | nul
 export function completeTask(db: Database, id: number, at = new Date()): Task | null {
   db.query("UPDATE tasks SET done = 1, completed_at = ? WHERE id = ? AND done = 0").run(at.toISOString(), id);
   return getTask(db, id);
+}
+
+/**
+ * Moves an open task one place up or down among the open tasks, by swapping positions with its
+ * nearest open neighbour in list order. Done tasks are hidden from the open list, so they are
+ * skipped over and never move. A done task, or one already at that end, changes nothing.
+ * Returns null when no task has this id.
+ */
+export function moveTask(db: Database, id: number, direction: "up" | "down"): Task | null {
+  const task = getTask(db, id);
+  if (!task || task.done) return task;
+  const [cmp, order] = direction === "up" ? ["<", "DESC"] : [">", "ASC"];
+  const neighbour = db
+    .query(
+      `SELECT id, position FROM tasks
+       WHERE done = 0 AND (position, id) ${cmp} (?, ?)
+       ORDER BY position ${order}, id ${order} LIMIT 1`,
+    )
+    .get(task.position, task.id) as { id: number; position: number } | null;
+  if (!neighbour) return task;
+  db.transaction(() => {
+    db.query("UPDATE tasks SET position = ? WHERE id = ?").run(neighbour.position, task.id);
+    db.query("UPDATE tasks SET position = ? WHERE id = ?").run(task.position, neighbour.id);
+  })();
+  return getTask(db, id);
+}
+
+/** The last successful response from an outside source, and when it was fetched. Null when there is none. */
+export function readSourceCache(db: Database, source: Source): { body: string; fetchedAt: string } | null {
+  const row = db.query("SELECT body, fetched_at FROM source_cache WHERE source = ?").get(source) as {
+    body: string;
+    fetched_at: string;
+  } | null;
+  return row ? { body: row.body, fetchedAt: row.fetched_at } : null;
+}
+
+/** Replaces a source's cached response. */
+export function writeSourceCache(db: Database, source: Source, body: string, at = new Date()): void {
+  db.query(
+    `INSERT INTO source_cache (source, body, fetched_at) VALUES (?, ?, ?)
+     ON CONFLICT(source) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at`,
+  ).run(source, body, at.toISOString());
 }
