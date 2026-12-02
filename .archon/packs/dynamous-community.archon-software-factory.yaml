@@ -1,0 +1,46 @@
+# Settings for the software factory pack (dynamous-community/archon-software-factory). Commit this
+# file: every run reads it from its own checkout. Every setting the pack declares is listed; an
+# empty value means the pack's default applies, which holds the project to AGENTS.md and what it
+# points to.
+settings:
+  # What the project is for and what is in and out of scope.
+  product_policy: direction.md
+  triage_policy: direction.md
+
+  # The engineering conventions every change follows (architecture.md is reached from AGENTS.md).
+  plan_policy: engineering.md
+  build_policy: engineering.md
+  review_policy: engineering.md
+  test_policy: engineering.md
+
+  # No project document of its own; the pack's default applies. (After a change lands, an
+  # agent files what the checks noticed that is worth an issue; nothing starts on them until you send one in.)
+  discoveries_policy: ""
+  # When an item is several changes (a PRD, an epic), the pack's default split applies.
+  split_policy: ""
+  # CI (.github/workflows/ci.yml) starts on every pull request by itself; nothing else to start.
+  host_policy: ""
+  # Which items may start without asking you. Read only by the backlog drain in `auto` mode,
+  # which the bootcamp leaves off. Empty: nothing starts by itself.
+  admit_policy: ""
+  # What an agent may do with an ask. Empty: the pack's list applies.
+  attend_policy: ""
+  # `off`: the factory skips its shadows (judgments that only record what they would have done)
+  # and their cost; it works the same.
+  shadows: "off"
+  # The backlog drain, which picks issues to order from the tracker. `off`: it never runs.
+  drain: "off"
+  drain_policy: ""
+  drain_size: "3"
+  # member_issues (whether a split files each piece as an issue) is left unset: then it is on
+  # when the repository has issues, off otherwise.
+  # Which ready changes may land without asking you. Empty: the land gate asks every time, and
+  # answering `land` makes the factory merge.
+  land_policy: ""
+  # `shadow`: the land gate always asks you. `policy`: it lands what land_policy allows.
+  land_gate: shadow
+  # A label (it must already exist) put on an issue while it is in work. Empty adds none.
+  in_work_label: ""
+
+  # The command that proves a change: the same one CI runs, after installing dependencies.
+  validate_command: bun install && bun run check
