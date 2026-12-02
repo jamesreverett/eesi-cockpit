@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Task } from "../server/db"; // type only: a value import would pull bun:sqlite into the page
+import { taskText } from "../shared/tasks";
 
 type TasksResponse = { tasks?: Task[]; error?: string };
 
@@ -15,6 +16,17 @@ async function request(path: string, init?: RequestInit): Promise<Task[]> {
   const body = (await res.json().catch(() => ({}))) as TasksResponse;
   if (!res.ok || !body.tasks) throw new Error(body.error ?? `Request failed (${res.status})`);
   return body.tasks;
+}
+
+// The request that adds a task with this text, or null when the text is no task:
+// an empty or whitespace-only submit is not a failure, so nothing is sent and nothing is shown.
+export function addRequest(text: string): RequestInit | null {
+  if (taskText(text) === null) return null;
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  };
 }
 
 // The tasks widget: add a task, tick it off. It loads its own data, and every change
@@ -46,11 +58,9 @@ export function Tasks() {
   async function add(e: FormEvent) {
     e.preventDefault();
     const sent = text;
-    const ok = await run("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: sent }),
-    });
+    const init = addRequest(sent);
+    if (!init) return;
+    const ok = await run("/api/tasks", init);
     if (ok) setText((current) => (current === sent ? "" : current));
   }
 

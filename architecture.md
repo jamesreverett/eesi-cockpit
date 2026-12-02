@@ -18,6 +18,7 @@
 - `src/server/db.ts`: the SQLite file and its tables (schema changes are additive), and `EVENT_TYPES`, the one list of event names the server writes and `bun run stats` reads.
 - `src/server/main.ts`: production entry; `PORT`, `DATA_DIR` (default `data/`).
 - `src/server/` also holds one module per outside source (calendar, GitHub, brief), each returning either data or a "not configured" / "failed" result, never throwing into the route.
+- `src/shared/`: rules both the server and the page apply (such as what text a task is saved with). No imports, so the page can bundle it.
 - `src/web/`: the React UI. `App.tsx` lays out the page; each widget is its own component that loads its own data, so one slow or failing widget doesn't hold the others.
 - `scripts/stats.ts`: the bet's command. Prints the same two-line format with an empty database.
 - `scripts/dev.ts`: the dev servers.
